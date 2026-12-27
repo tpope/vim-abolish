@@ -140,6 +140,12 @@ BOXES -> BAGS across the entire document:
 	:%Abolish -substitute -flags=g box{,es} bag{,s}
 	:%S/box{,es}/bag{,s}/g
 <
+In :Subvert substitutions, use a backslash to escape the delimiter and two
+backslashes to match or insert a literal backslash.  For example, this replaces
+backslashes with forward slashes using a semicolon delimiter:
+>
+	:%S;\\;/;g
+<
 The "c", "e", "g", and "n" flags can be used from the substitute command
 |:s_flags|, along with the "a", "I", "v", and "w" flags from searching.
 
