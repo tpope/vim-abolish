@@ -273,20 +273,26 @@ function! s:subvert_dispatcher(bang,line1,line2,count,args)
   endtry
 endfunction
 
+function! s:unescape_subvert(text,separator)
+  let escaped = '\\\\\|\\\V'.escape(a:separator,'\')
+  return substitute(a:text,escaped,'\=strpart(submatch(0),1)','g')
+endfunction
+
 function! s:parse_subvert(bang,line1,line2,count,args)
   if a:args =~ '^\%(\w\|$\)'
     let args = (a:bang ? "!" : "").a:args
   else
     let args = a:args
   endif
-  let separator = '\v((\\)@<!(\\\\)*\\)@<!' . matchstr(args,'^.')
-  let split = split(args,separator,1)[1:]
+  let separator = matchstr(args,'^.')
+  let pattern = '\v((\\)@<!(\\\\)*\\)@<!\V'.escape(separator,'\')
+  let split = split(args,pattern,1)[1:]
   if a:count || split == [""]
-    return s:parse_substitute(a:bang,a:line1,a:line2,a:count,split)
+    return s:parse_substitute(a:bang,a:line1,a:line2,a:count,split,separator)
   elseif len(split) == 1
     return s:find_command(separator,"",split[0])
   elseif len(split) == 2 && split[1] =~# '^[A-Za-z]*n[A-Za-z]*$'
-    return s:parse_substitute(a:bang,a:line1,a:line2,a:count,[split[0],"",split[1]])
+    return s:parse_substitute(a:bang,a:line1,a:line2,a:count,[split[0],"",split[1]],separator)
   elseif len(split) == 2 && split[1] =~# '^[A-Za-z]*\%([+-]\d\+\)\=$'
     return s:find_command(separator,split[1],split[0])
   elseif len(split) >= 2 && split[1] =~# '^[A-Za-z]* '
@@ -296,7 +302,7 @@ function! s:parse_subvert(bang,line1,line2,count,args)
   elseif len(split) >= 2 && separator == ' '
     return s:grep_command(join(split[1:],' '),a:bang,"",split[0])
   else
-    return s:parse_substitute(a:bang,a:line1,a:line2,a:count,split)
+    return s:parse_substitute(a:bang,a:line1,a:line2,a:count,split,separator)
   endif
 endfunction
 
@@ -437,26 +443,19 @@ function! s:substitute_command(cmd,bad,good,flags)
   return a:cmd.'/'.lhs.'/\=Abolished()'."/".opts.flags
 endfunction
 
-function! s:parse_substitute(bang,line1,line2,count,args)
-  if get(a:args,0,'') =~ '^[/?'']'
-    let separator = matchstr(a:args[0],'^.')
-    let args = split(join(a:args,' '),separator,1)
-    call remove(args,0)
-  else
-    let args = a:args
-  endif
-  if len(args) < 2
+function! s:parse_substitute(bang,line1,line2,count,args,separator)
+  if len(a:args) < 2
     call s:throw("E471: Argument required")
-  elseif len(args) > 3
+  elseif len(a:args) > 3
     call s:throw("E488: Trailing characters")
   endif
-  let [bad,good,flags] = (args + [""])[0:2]
+  let [bad,good,flags] = (a:args + [""])[0:2]
   if a:count == 0
     let cmd = "substitute"
   else
     let cmd = a:line1.",".a:line2."substitute"
   endif
-  return s:substitute_command(cmd,bad,good,flags)
+  return s:substitute_command(cmd,s:unescape_subvert(bad,a:separator),s:unescape_subvert(good,a:separator),flags)
 endfunction
 
 let s:commands.substitute = s:commands.abstract.clone()
